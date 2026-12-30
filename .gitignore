@@ -4,3 +4,4 @@ reference-solarhell/
 .DS_Store
 *.xcuserstate
 xcuserdata/
+dist/

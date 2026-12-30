@@ -26,7 +26,7 @@
 | 角色 | 说明 |
 | --- | --- |
 | 主要用户 | 我自己：开发者，主力终端是 iTerm2，习惯旧 Go2Shell 的使用方式 |
-| 次要用户 | 其他开发者，用 Terminal.app、Ghostty、WezTerm、Kitty、Alacritty 或 Warp |
+| 次要用户 | 其他开发者，用 Terminal.app、Keepterm、Ghostty、WezTerm、Kitty、Alacritty 或 Warp |
 
 主要场景：
 
@@ -58,7 +58,7 @@
 | 编号 | 功能 | 说明 |
 | --- | --- | --- |
 | F12 | 新标签模式 | iTerm2 用它的原生 API 开新标签；Terminal.app 通过模拟 ⌘T 实现（需要辅助功能权限，标为「实验性」） |
-| F13 | 更多终端 | Ghostty、WezTerm、Kitty、Alacritty、Warp：至少支持在指定目录打开，能执行命令的就支持命令 |
+| F13 | 更多终端 | Keepterm 在指定目录打开新标签页并执行命令模板。Ghostty、WezTerm、Kitty、Alacritty、Warp 至少支持在指定目录打开，能执行命令的就支持命令 |
 | F14 | 一键装到工具栏 | 自动修改 Finder 的工具栏配置并重启 Finder。操作前先备份，也提供卸载 |
 | F15 | 选中项优先 | 选项：如果选中的是文件夹，就在这个文件夹里打开 |
 

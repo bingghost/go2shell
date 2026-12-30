@@ -4,7 +4,7 @@ import Go2ShellCore
 /// Opens a terminal session in a directory (docs/02-TECH-DESIGN.md §3.4).
 @MainActor
 protocol TerminalLauncher {
-    func open(directory: URL, command: String, mode: OpenMode) throws
+    func open(directory: URL, command: String, mode: OpenMode) async throws
 }
 
 @MainActor
@@ -16,6 +16,7 @@ enum LauncherFactory {
             switch kind {
             case .iTerm2: return (ITermLauncher(), .iTerm2)
             case .appleTerminal: return (AppleTerminalLauncher(), .appleTerminal)
+            case .keepterm: return (KeeptermLauncher(appURL: url), .keepterm)
             case .ghostty, .wezterm, .kitty, .alacritty, .warp:
                 return (GenericLauncher(kind: kind, appURL: url), kind)
             }

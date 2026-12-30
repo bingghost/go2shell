@@ -29,9 +29,7 @@ public enum LegacyMigration {
         if let flag = intValue(useWindow) {
             result.openMode = flag == 0 ? .newWindow : .newTab
         }
-        if !result.terminal.supportsNewTab {
-            result.openMode = .newWindow
-        }
+        result.openMode = result.terminal.resolvedOpenMode(result.openMode)
         return result
     }
 

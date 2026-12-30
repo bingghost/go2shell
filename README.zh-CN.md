@@ -47,9 +47,11 @@ ZipZapMac 的原版 Go2Shell 2.5 只有 Intel 版本，多年没有更新。它�
 | --- | --- | --- | --- | --- |
 | Terminal.app | 支持 | 支持 | 实验性 | 冷启动和热启动已实测 |
 | iTerm2 | 支持 | 支持 | 支持 | 热启动已实测，冷启动待测 |
+| Keepterm（守端） | 支持 | 支持 | 固定用新标签页 | 已用 Keepterm 0.1.6 后台服务实测 |
 | Ghostty、WezTerm、kitty、Alacritty、Warp | 支持 | 不支持 | 不支持 | 代码已实现，尚未逐个实测 |
 
 - 选定的终端没有安装时，Go2Shell 改用 Terminal.app。
+- 按住 ⌥ 点击 Finder 工具栏的 Go2Shell，选 **Keepterm** 即可。Keepterm 只有一个窗口，每次点击都会新开一个标签页。切回 Terminal.app 或 iTerm2 时仍沿用原来的窗口偏好。
 - Terminal.app 没有打开新标签页的脚本命令，Go2Shell 通过模拟 ⌘T 实现。这需要辅助功能权限；没有权限时改为打开新窗口。
 
 ## 环境要求
@@ -73,11 +75,15 @@ cd go2shell
 
 构建时用钥匙串里第一个 "Apple Development" 证书签名。没有证书时改用 ad-hoc 签名，这种情况下每次重新构建后 macOS 都会重新询问自动化权限。
 
+### 用磁盘映像装到别的 Mac
+
+`make dmg` 构建通用版（arm64 + x86_64）的 release 包，并打成 `dist/Go2Shell-<版本>.dmg`。在另一台 Mac 上打开磁盘映像，把 Go2Shell 拖到 Applications 快捷方式上即可。App 没有经过公证，第一次打开会被 Gatekeeper 拦下：在 `/Applications` 里按住 Control 点 App 选「打开」，或者运行 `xattr -dr com.apple.quarantine /Applications/Go2Shell.app`。拖进去会直接覆盖已有的 Go2Shell 2.5（不会像安装脚本那样挪走备份），想保留的话先自己备份。
+
 ## 快速开始
 
 1. 打开「应用程序」文件夹，按住 **⌘**，把 Go2Shell 拖到任意 Finder 窗口的工具栏上。
 2. 在 Finder 里打开一个文件夹，点击 Go2Shell 按钮。
-3. 第一次点击时，macOS 会询问是否允许 Go2Shell 控制 Finder 和你的终端，两个都选允许。
+3. macOS 询问是否允许 Go2Shell 控制 Finder 时，选择允许。使用 Terminal.app 或 iTerm2 时，还需要允许控制对应的终端。
 4. 终端在该文件夹打开，Go2Shell 自动退出。
 
 要修改设置，按住 **⌥** 点击工具栏按钮，或者从「应用程序」里打开 Go2Shell。
@@ -122,7 +128,7 @@ flowchart LR
 - **AppleScript 源码是常量。** 路径和命令作为 Apple Event 参数传给脚本里的 handler，从不拼接进脚本文本。
 - **路径一律做 shell 引用。** 进入 shell 的只有渲染后的命令模板，其中的路径用 POSIX 单引号整体包住。
 
-没有脚本接口的终端（Ghostty、WezTerm、kitty、Alacritty、Warp）通过 `NSWorkspace` 启动，不经过 shell。
+Go2Shell 通过 Keepterm 的本地服务在目标目录创建会话、打开标签页，命令只发给这个新会话。Ghostty、WezTerm、kitty、Alacritty、Warp 通过 `NSWorkspace` 启动，不经过 shell。
 
 ## 常见问题
 
@@ -132,7 +138,8 @@ flowchart LR
 | 每次重新构建后都要重新授权 | 构建用的是 ad-hoc 签名。改用证书构建：`make build SIGN_ID=<证书>`。 |
 | 打开的是设置窗口，不是终端 | 点击时按住了 ⌥，或者 Go2Shell 不是从 Finder 启动的。 |
 | 打开的是 Terminal.app，不是选定的终端 | 选定的终端没有安装。 |
-| 自定义命令没有执行 | 只有 Terminal.app 和 iTerm2 能执行命令。 |
+| 自定义命令没有执行 | 请选择 Terminal.app、iTerm2 或 Keepterm。 |
+| Keepterm 没有响应 | 打开 Keepterm，确认能正常新建标签页后重试。如果提示命令是否送达尚不确定，请先检查新标签页，避免重复执行。 |
 
 查看 Go2Shell 的运行日志：
 
@@ -152,7 +159,7 @@ defaults delete com.bingghost.Go2Shell    # 删除设置
 ## 已知限制
 
 - 没有发布安装包，没有做公证，没有自动更新。
-- 第三方终端只能在文件夹中打开，不能执行自定义命令，也不能开新标签页。
+- Keepterm 在同一个窗口中打开新标签页。Ghostty、WezTerm、kitty、Alacritty、Warp 只支持在目标文件夹中打开。
 - 尚未手工测试：iTerm2 冷启动、从工具栏点击、按住 ⌥ 点击、拒绝授权后的弹窗、Terminal.app 的新标签页。
 - 需要自己把按钮拖到工具栏，没有一键安装到工具栏的功能。
 - 只在 Apple Silicon 上测试过。可以用 `make build UNIVERSAL=1` 构建通用版本，但没有在 Intel Mac 上测试。
@@ -163,6 +170,7 @@ defaults delete com.bingghost.Go2Shell    # 删除设置
 
 ```sh
 make build        # 构建并签名 .build/Go2Shell.app
+make dmg          # 通用版 release 包，打成 dist/Go2Shell-<版本>.dmg
 make test         # 运行单元测试
 ./start.sh        # 构建 debug 版本并在前台运行
 ./clean.sh        # 删除编译产物

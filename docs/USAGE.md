@@ -69,9 +69,12 @@ Go2Shell 用哪个文件夹：
 | --- | --- | --- |
 | Terminal.app | 支持 | 实验性，见下文 |
 | iTerm2 | 支持 | 支持 |
+| Keepterm（守端） | 支持 | 固定用新标签页 |
 | Ghostty、WezTerm、kitty、Alacritty、Warp | 不支持，只在该文件夹打开 | 不支持 |
 
 如果之前选的终端后来被卸载了，Go2Shell 会改用 Terminal.app，并在设置窗口里提示。
+
+**使用 Keepterm** 时，在「使用的终端」里选中 Keepterm 即可。Go2Shell 会在目标文件夹里创建新会话，并切换到它的标签页。Keepterm 尚未运行时会自动启动。要检查设置，点「测试：在个人文件夹打开终端」。
 
 ### 命令
 
@@ -83,6 +86,8 @@ Go2Shell 用哪个文件夹：
 
 - **新窗口**（默认）：每次点击都开一个新的终端窗口。
 - **新标签页**：在终端最前面的窗口里开一个新标签页。
+
+Keepterm 只有一个窗口，选择它后「打开方式」固定为「新标签页」。切回 Terminal.app 或 iTerm2 时，会恢复原来的打开方式。
 
 Terminal.app 的新标签页是实验性功能：Go2Shell 通过模拟按下 ⌘T 来实现，需要「辅助功能」权限。没有这个权限时，Go2Shell 改为打开新窗口，并在第一次遇到时请求权限。
 
@@ -120,6 +125,8 @@ Go2Shell 靠 macOS 的「自动化」功能读取 Finder 当前的文件夹，�
 - 允许 Go2Shell 控制 **Finder**：必需。
 - 允许 Go2Shell 控制 **Terminal** 或 **iTerm2**：使用这两个终端时必需。
 - 允许 Go2Shell 控制 **System Events**，以及「辅助功能」权限：只有 Terminal.app 的新标签页模式需要。
+
+Keepterm 通过本机服务接收请求，无需额外授予控制 Keepterm 的自动化权限或辅助功能权限。
 
 之后可以在「系统设置 › 隐私与安全性 › 自动化」和「辅助功能」里查看和修改。
 
@@ -167,7 +174,11 @@ Finder 窗口显示的文件夹已被删除或移走。换一个文件夹，或�
 
 ### 自定义命令没有执行
 
-Ghostty、WezTerm、kitty、Alacritty 和 Warp 不支持执行命令模板，Go2Shell 只会在该文件夹打开它们。需要执行命令时请使用 Terminal.app 或 iTerm2。
+Ghostty、WezTerm、kitty、Alacritty 和 Warp 不支持执行命令模板，Go2Shell 只会在该文件夹打开它们。需要执行命令时请使用 Terminal.app、iTerm2 或 Keepterm。
+
+### Keepterm 没有响应
+
+打开 Keepterm，确认能正常新建标签页，再用 Go2Shell 的测试按钮重试。如果 Go2Shell 提示服务版本不兼容，请更新 Keepterm。若新标签页已打开但无法确认命令是否送达，先检查标签页里的输出，以免重复执行。
 
 ### Terminal.app 选了「新标签页」，但打开的还是新窗口
 
@@ -209,7 +220,7 @@ defaults write com.bingghost.Go2Shell terminal iTerm2
 
 | 键 | 可用的值 |
 | --- | --- |
-| `terminal` | `appleTerminal`、`iTerm2`、`ghostty`、`wezterm`、`kitty`、`alacritty`、`warp` |
+| `terminal` | `appleTerminal`、`iTerm2`、`keepterm`、`ghostty`、`wezterm`、`kitty`、`alacritty`、`warp` |
 | `commandTemplate` | 命令模板字符串 |
 | `openMode` | `newWindow`、`newTab` |
 | `preferSelectedFolder` | `true`、`false` |

@@ -8,6 +8,8 @@ final class AppController: NSObject, NSApplicationDelegate {
     private let launchStart: ContinuousClock.Instant
     private var settingsController: SettingsWindowController?
     private let store = UserDefaultsSettingsStore()
+    private var pendingLaunches = 0
+    private var quitAfterLaunching = false
 
     init(action: LaunchAction, launchStart: ContinuousClock.Instant) {
         initialAction = action
@@ -24,8 +26,8 @@ final class AppController: NSObject, NSApplicationDelegate {
         LegacyImporter.runIfNeeded(store: store)
         switch initialAction {
         case .openTerminal(let explicitPath):
+            quitAfterLaunching = true
             openTerminal(explicitPath: explicitPath)
-            NSApp.terminate(nil)
         case .showSettings, .printFinderPath:
             showSettings()
         }
@@ -45,12 +47,14 @@ final class AppController: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
-        true
+        quitAfterLaunching = true
+        return pendingLaunches == 0
     }
 
     // MARK: - Actions
 
     func showSettings() {
+        quitAfterLaunching = false
         NSApp.setActivationPolicy(.regular)
         if settingsController == nil {
             settingsController = SettingsWindowController { [weak self] in
@@ -62,8 +66,18 @@ final class AppController: NSObject, NSApplicationDelegate {
         NSApp.activate()
     }
 
+    /// Closing settings or finishing an earlier click must not interrupt a pending launch.
+    private func openTerminal(explicitPath: String?) {
+        pendingLaunches += 1
+        Task {
+            await performLaunch(explicitPath: explicitPath)
+            pendingLaunches -= 1
+            if pendingLaunches == 0 && quitAfterLaunching { NSApp.terminate(nil) }
+        }
+    }
+
     /// Opens the configured terminal at `explicitPath`, or the Finder location when nil.
-    func openTerminal(explicitPath: String?) {
+    private func performLaunch(explicitPath: String?) async {
         let start = ContinuousClock.now
         do {
             let settings = store.load()
@@ -86,8 +100,8 @@ final class AppController: NSObject, NSApplicationDelegate {
                 Log.app.notice("\(settings.terminal.rawValue, privacy: .public) not available, using \(used.rawValue, privacy: .public)")
             }
             let command = CommandTemplate(settings.commandTemplate).render(path: directory.path)
-            let mode: OpenMode = used.supportsNewTab ? settings.openMode : .newWindow
-            try launcher.open(directory: directory, command: command, mode: mode)
+            let mode = used.resolvedOpenMode(settings.openMode)
+            try await launcher.open(directory: directory, command: command, mode: mode)
             Log.app.info("opened \(used.rawValue, privacy: .public) mode=\(mode.rawValue, privacy: .public) finder=\(finderMS)ms total=\(elapsedMS(since: start))ms sinceLaunch=\(elapsedMS(since: self.launchStart))ms")
         } catch {
             if case Go2ShellError.pathNotFound(let path) = error {

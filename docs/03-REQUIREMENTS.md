@@ -23,7 +23,7 @@
 | REQ-CORE-01 | `ShellQuote.quote`：POSIX 单引号引用 | 技术 §9.1 列出的所有用例都能通过 `/bin/sh` 往返验证 | P0 | N3 | M1 |
 | REQ-CORE-02 | `CommandTemplate.render`：替换 `%PATH%`；没有占位符时在前面加 `cd`；模板为空时等同于 `cd %PATH%` | 单元测试覆盖这几种情况 | P0 | F5 | M1 |
 | REQ-CORE-03 | `CommandTemplate.normalize`：去掉 `%PATH%` 两边多余的引号 | 测试 `"%PATH%"` 和 `'%PATH%'` | P0 | F8 | M1 |
-| REQ-CORE-04 | `TerminalKind`：列出全部 7 种终端的元数据（bundle id、显示名、是否支持命令、是否支持新标签） | 单元测试检查每一项元数据都完整 | P0 | F3 F4 F13 | M1 |
+| REQ-CORE-04 | `TerminalKind` 列出全部 8 种终端的元数据（bundle id、显示名、是否支持命令、新窗口和新标签） | 单元测试检查每一项元数据都完整 | P0 | F3 F4 F13 | M1 |
 | REQ-CORE-05 | `Settings` 模型、默认值和 `SettingsStore` 协议；`UserDefaultsSettingsStore` 的 key 与技术 §3.1 一致 | 编码往返测试；用临时 suite 做读写测试 | P0 | F6 | M1 |
 | REQ-CORE-06 | `LegacyMigration`：把旧 Go2Shell 的配置字典转换成 `Settings` | 技术 §9.1 列出的迁移用例都通过 | P0 | F8 | M1 |
 | REQ-CORE-07 | `LaunchRouter`：按 5 条规则和它们的优先级做分流 | 每条规则至少一个用例，另外有优先级冲突的用例 | P0 | F1 F7 | M1 |
@@ -51,6 +51,7 @@
 | REQ-TERM-05 | iTerm2 新标签 | 没有窗口时新建窗口，有窗口时新建标签 | P1 | F12 | M6 |
 | REQ-TERM-06 | Terminal.app 新标签（实验性）：用 System Events 模拟 ⌘T；没有辅助功能权限时退回新窗口并提示 | 手工测试 | P1 | F12 | M6 |
 | REQ-TERM-07 | 用 GenericLauncher 支持 Ghostty、WezTerm、Kitty、Alacritty、Warp：不经过 shell，bundle id 和参数都要实测核实 | 本机装了的终端都要实测；没装的在文档里注明「未实测」 | P1 | F13 | M6 |
+| REQ-TERM-08 | 通过 Keepterm 本地服务在目标目录新建会话并选中新标签页 | 工作目录与 Finder 或 `--open` 解析结果一致，命令只发送给新会话，服务不可用时给出提示 | P1 | F13 | M6 |
 
 ## E. 启动编排（APP）
 
@@ -69,7 +70,7 @@
 | --- | --- | --- | --- | --- | --- |
 | REQ-UI-01 | 终端单选列表：只列已安装的终端，带图标 | 手工测试 | P0 | F6 | M5 |
 | REQ-UI-02 | 命令模板编辑，带「恢复默认」和实时预览；终端不支持执行命令时这部分不可用，并说明原因 | 手工测试 | P0 | F5 F6 | M5 |
-| REQ-UI-03 | 新窗口 / 新标签选择；终端不支持新标签时禁用 | 手工测试 | P0 | F6 | M5 |
+| REQ-UI-03 | 只有一种打开方式时，显示实际模式并禁用切换 | Keepterm 固定显示新标签页，切回 iTerm2 或 Terminal.app 后保留原来的偏好 | P0 | F6 | M5 |
 | REQ-UI-04 | 「测试一下」按钮：在 `~` 打开一次终端 | 手工测试 | P0 | 技术 §3.7 | M5 |
 | REQ-UI-05 | 工具栏安装说明，加「在 Finder 中显示 Go2Shell」按钮 | 手工测试 | P0 | F10 | M5 |
 | REQ-UI-06 | 中英文本地化：所有界面文字和弹窗都走 Localizable.strings | 把系统语言切成英文或中文后，界面文字跟着切换；另外用 grep 检查没有写死在代码里的中文 | P0 | F11 | M5 |

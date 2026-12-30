@@ -14,7 +14,7 @@
 | M3 | iTerm2 / Terminal.app 启动器、`--open` 参数 | TERM-01～04 | 1d | M2 |
 | M4 | 启动编排、错误提示、日志 | APP-01 02 03 05 06 | 0.5d | M3 |
 | M5 | 设置窗口、配置迁移、本地化 | UI-01～06、APP-04 | 1d | M4 |
-| M6 | 新标签、更多终端、选中项优先 | TERM-05～07、FINDER-06 | 1d | M5 |
+| M6 | 新标签、更多终端、选中项优先 | TERM-05～08、FINDER-06 | 1d | M5 |
 | M7 | 图标、一键装到工具栏 | UI-07 08、INFRA-05（icon） | 0.5–1d | M5 |
 | M8 | 完整测试、性能、README、发布 v1.0.0 | QA-*、REL-*、INFRA-06 07 | 0.5d | M6 M7 |
 
@@ -105,9 +105,10 @@ M0–M5 完成后就可以替代旧 Go2Shell 日常使用（MVP），合计约 4
 - iTerm2 新标签
 - Terminal.app 新标签（实验性）
 - GenericLauncher：先核实每个终端的 bundle id 和命令行参数；本机没装的终端在代码注释和 README 里标「未实测」
+- KeeptermLauncher 通过 Keepterm 本地服务打开标签页，执行命令模板
 - 「选中项优先」选项
 
-**完成标准**：REQ-TERM-05～07 和 REQ-FINDER-06 的验收都通过；设置界面上根据终端能力启用或禁用相应选项。
+**完成标准**：REQ-TERM-05～08 和 REQ-FINDER-06 的验收都通过；设置界面上根据终端能力启用或禁用相应选项。
 
 ### M7 图标与工具栏
 **任务**
@@ -153,3 +154,5 @@ M0–M5 完成后就可以替代旧 Go2Shell 日常使用（MVP），合计约 4
 | M6 | ⬜ | | 2026-11-22 code review 后改了 Terminal.app 新标签页脚本（确认标签页数量增加后才发命令，失败退回新窗口）和 GenericLauncher 的超时处理，脚本只做了编译检查。**待 M8 手工测**：新标签页正常路径、最前面是 Terminal 设置窗口、拒绝 System Events 授权、第三方终端首次启动的确认框 |
 | M7 | ⬜ | | 图标部分已提前完成（2026-11-22）：`Scripts/make-icon.swift`、`make icon`、`Resources/AppIcon.icns`、`docs/images/icon-preview.png`。同日改成银灰色、无底板、背景透明的版本。**未做**：深色和浅色工具栏下的实际效果确认、一键装到工具栏（REQ-UI-08） |
 | M8 | ⬜ | | |
+
+**M6 · Keepterm（2026-12-30）** 在 macOS 27.0.1 上用独立的 Keepterm 0.1.6 服务验证了 `--open` 和设置窗口的测试按钮。新标签页进入目标目录，命令只发给新会话，原有会话保持不变。已测试服务延迟启动。Finder 工具栏手动点击和 Keepterm 图形应用完整冷启动留在 M8 验收。

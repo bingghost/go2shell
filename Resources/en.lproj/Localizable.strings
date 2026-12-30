@@ -12,6 +12,12 @@
 "error.pathNotFound.title" = "The folder no longer exists";
 "error.targetNotRunning.title" = "%@ is not responding";
 "error.scriptFailed.title" = "Could not open the terminal";
+"error.keepterm.title" = "Keepterm could not finish opening the folder";
+"error.keepterm.unavailable" = "The Keepterm service did not respond. Open Keepterm and check that it is ready, then try again.";
+"error.keepterm.incompatible" = "This version of the Keepterm service does not support opening a tab. Update Keepterm and try again.";
+"error.keepterm.sessionFailed" = "Keepterm could not create a session or open its tab. Check that Keepterm can open a new tab in this folder.";
+"error.keepterm.windowFailed" = "Keepterm created a tab, but its window could not be shown. Open Keepterm and check the tab before running the command again.";
+"error.keepterm.commandFailed" = "The new tab opened, but Keepterm could not confirm the command. Check the tab before running the command again.";
 
 /* Settings */
 "settings.section.terminal" = "Terminal";
@@ -27,6 +33,7 @@
 "settings.openMode" = "Open in";
 "settings.openMode.newWindow" = "New Window";
 "settings.openMode.newTab" = "New Tab";
+"settings.openMode.tabOnly" = "%@ uses one window. Each folder opens in a new tab.";
 "settings.openMode.experimental" = "Experimental: Terminal opens tabs by simulating ⌘T, which needs Accessibility permission. Without it Go2Shell opens a new window.";
 "settings.preferSelectedFolder" = "When one folder is selected, open that folder";
 "settings.section.toolbar" = "Finder Toolbar";

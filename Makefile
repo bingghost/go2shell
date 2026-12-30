@@ -31,7 +31,7 @@ SWIFT_BUILD := swift build -c $(CONFIG) $(SWIFT_ARCH_FLAGS)
 # override with `make SIGN_ID=...`. Falls back to ad-hoc ("-") when none is found.
 SIGN_ID ?= $(shell security find-identity -v -p codesigning 2>/dev/null | awk '/"Apple Development/ { print $$2; exit }')
 
-.PHONY: all build bundle sign test run install deploy uninstall reset-tcc icon clean help
+.PHONY: all build bundle sign test run install deploy dmg uninstall reset-tcc icon clean help
 
 all: build
 
@@ -43,6 +43,7 @@ help:
 	@echo "make uninstall  Remove $(INSTALL_PATH)"
 	@echo "make reset-tcc  Reset Automation (Apple Events) permissions for $(BUNDLE_ID)"
 	@echo "make icon       Regenerate Resources/AppIcon.icns from Scripts/make-icon.swift"
+	@echo "make dmg        Build a universal release bundle and package it as dist/$(APP_NAME)-<version>.dmg"
 	@echo "make deploy     Copy the already-built bundle to $(INSTALL_PATH) (no rebuild)"
 	@echo "make clean      Remove build products (debug and release); fetched dependencies are kept"
 
@@ -97,6 +98,22 @@ deploy:
 	fi
 	ditto "$(APP_BUNDLE)" "$(INSTALL_PATH)"
 	@echo "✅ Installed $(INSTALL_PATH)"
+
+# Universal release build packaged as a drag-to-Applications disk image in dist/.
+DIST_DIR := dist
+VERSION  := $(shell /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' Resources/Info.plist)
+DMG      := $(DIST_DIR)/$(APP_NAME)-$(VERSION).dmg
+
+dmg:
+	$(MAKE) build CONFIG=release UNIVERSAL=1
+	@STAGE="$$(mktemp -d)"; \
+	ditto "$(BUILD_DIR)/$(APP_NAME).app" "$$STAGE/$(APP_NAME).app"; \
+	ln -s /Applications "$$STAGE/Applications"; \
+	mkdir -p "$(DIST_DIR)"; rm -f "$(DMG)"; \
+	hdiutil create -volname "$(APP_NAME) $(VERSION)" -srcfolder "$$STAGE" -fs HFS+ -format UDZO -ov "$(DMG)" >/dev/null; \
+	rm -rf "$$STAGE"
+	@hdiutil verify "$(DMG)" >/dev/null
+	@echo "✅ Packaged $(DMG)"
 
 uninstall:
 	@if [ ! -d "$(INSTALL_PATH)" ]; then echo "$(INSTALL_PATH) not installed"; \

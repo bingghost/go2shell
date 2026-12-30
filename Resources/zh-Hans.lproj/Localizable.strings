@@ -12,6 +12,12 @@
 "error.pathNotFound.title" = "该文件夹已不存在";
 "error.targetNotRunning.title" = "“%@”没有响应";
 "error.scriptFailed.title" = "无法打开终端";
+"error.keepterm.title" = "Keepterm 未能完成打开操作";
+"error.keepterm.unavailable" = "Keepterm 后台服务没有响应。请打开 Keepterm，确认可以正常使用后再试。";
+"error.keepterm.incompatible" = "当前版本的 Keepterm 服务不支持打开标签页。请更新 Keepterm 后再试。";
+"error.keepterm.sessionFailed" = "Keepterm 无法创建会话或打开标签页。请检查能否在 Keepterm 中打开新标签页并进入该文件夹。";
+"error.keepterm.windowFailed" = "Keepterm 已创建标签页，但未能显示窗口。请先打开 Keepterm 检查该标签页，避免重复执行命令。";
+"error.keepterm.commandFailed" = "新标签页已打开，但无法确认命令是否已送达。请先检查该标签页，避免重复执行命令。";
 
 /* 设置 */
 "settings.section.terminal" = "终端";
@@ -27,6 +33,7 @@
 "settings.openMode" = "打开方式";
 "settings.openMode.newWindow" = "新窗口";
 "settings.openMode.newTab" = "新标签页";
+"settings.openMode.tabOnly" = "%@ 只有一个窗口，每次都会在新标签页中打开文件夹。";
 "settings.openMode.experimental" = "实验性：“终端”通过模拟 ⌘T 打开新标签页，需要辅助功能权限；没有权限时会改为打开新窗口。";
 "settings.preferSelectedFolder" = "只选中一个文件夹时，在该文件夹中打开";
 "settings.section.toolbar" = "Finder 工具栏";

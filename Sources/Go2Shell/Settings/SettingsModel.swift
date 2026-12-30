@@ -33,7 +33,7 @@ final class SettingsModel {
     }
 
     var openMode: OpenMode {
-        get { settings.openMode }
+        get { terminal.resolvedOpenMode(settings.openMode) }
         set { settings.openMode = newValue; save() }
     }
 

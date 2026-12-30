@@ -47,9 +47,11 @@ This project is a new app, written from scratch in Swift, that does the same job
 | --- | --- | --- | --- | --- |
 | Terminal.app | Yes | Yes | Experimental | Cold and warm start |
 | iTerm2 | Yes | Yes | Yes | Warm start; cold start pending |
+| Keepterm | Yes | Yes | Always | Tested with the Keepterm 0.1.6 service |
 | Ghostty, WezTerm, kitty, Alacritty, Warp | Yes | No | No | Implemented, not yet verified one by one |
 
 - If the terminal you chose is not installed, Go2Shell uses Terminal.app.
+- To use Keepterm, ⌥-click Go2Shell in Finder and select **Keepterm**. Keepterm uses one window, so each click opens a new tab. Your window preference for Terminal.app or iTerm2 stays the same.
 - Terminal.app has no scripting command for a new tab, so Go2Shell simulates ⌘T. This needs Accessibility permission; without it, Go2Shell opens a new window.
 
 ## Requirements
@@ -73,11 +75,15 @@ cd go2shell
 
 The build signs with the first "Apple Development" certificate in your keychain. Without one it falls back to ad-hoc signing, and macOS then asks for Automation permission again after every rebuild.
 
+### Install on another Mac from a disk image
+
+`make dmg` builds a universal (arm64 + x86_64) release and packages it as `dist/Go2Shell-<version>.dmg`. On the other Mac, open the disk image and drag Go2Shell onto the Applications link. The app is not notarized, so the first launch is blocked by Gatekeeper: Control-click the app in `/Applications` and choose Open, or run `xattr -dr com.apple.quarantine /Applications/Go2Shell.app`. Dragging replaces an existing Go2Shell 2.5 rather than moving it aside, so back that up first if you want to keep it.
+
 ## Quick start
 
 1. Open the Applications folder, hold **⌘**, and drag Go2Shell onto the toolbar of any Finder window.
 2. Open a folder in Finder and click the Go2Shell button.
-3. The first time, macOS asks whether Go2Shell may control Finder and your terminal. Allow both.
+3. Allow Go2Shell to control Finder when macOS asks. Terminal.app and iTerm2 also need Automation permission for the terminal.
 4. Your terminal opens in that folder and Go2Shell quits.
 
 To change settings, hold **⌥** while clicking the toolbar button, or open Go2Shell from the Applications folder.
@@ -122,7 +128,7 @@ Two design rules keep folder names from being interpreted as code:
 - **AppleScript source is constant.** Paths and commands are passed to script handlers as Apple Event parameters and are never spliced into script text.
 - **Paths are always shell-quoted.** The only text that reaches a shell is the rendered command template, with the path wrapped in POSIX single quotes.
 
-Terminals without a scripting interface (Ghostty, WezTerm, kitty, Alacritty, Warp) are launched through `NSWorkspace`, with no shell involved.
+Go2Shell uses Keepterm's local service to create a session in the folder and open its tab. It sends the rendered command only to that new session. Ghostty, WezTerm, kitty, Alacritty and Warp are launched through `NSWorkspace`, with no shell involved.
 
 ## Troubleshooting
 
@@ -132,7 +138,8 @@ Terminals without a scripting interface (Ghostty, WezTerm, kitty, Alacritty, War
 | Permission is requested after every rebuild | The build was signed ad-hoc. Build with a certificate: `make build SIGN_ID=<identity>`. |
 | The settings window opens instead of a terminal | ⌥ was held, or Go2Shell was not started from Finder. |
 | Terminal.app opens instead of your terminal | The chosen terminal is not installed. |
-| The custom command does not run | Only Terminal.app and iTerm2 can run a command. |
+| The custom command does not run | Choose Terminal.app, iTerm2 or Keepterm. |
+| Keepterm does not respond | Open Keepterm, check that you can create a tab, then try again. If the command status is unclear, check the new tab before retrying. |
 
 To watch what Go2Shell does:
 
@@ -152,7 +159,7 @@ Hold **⌘** and drag the button off the Finder toolbar to remove it.
 ## Known limitations
 
 - No packaged release, no notarization, no automatic updates.
-- Third-party terminals only open in the folder. They cannot run the custom command or open a new tab.
+- Keepterm opens tabs in a single window. Ghostty, WezTerm, kitty, Alacritty and Warp only support opening a folder through Go2Shell.
 - Not yet tested by hand: iTerm2 cold start, clicking from the toolbar, ⌥-click, the alert after denying permission, and the Terminal.app new-tab path.
 - You add the button to the toolbar yourself; there is no one-click toolbar installer.
 - Tested on Apple Silicon only. A universal build is available with `make build UNIVERSAL=1` but has not been tested on an Intel Mac.
@@ -163,6 +170,7 @@ The project is a Swift package with a Makefile that assembles and signs the `.ap
 
 ```sh
 make build        # build and sign .build/Go2Shell.app
+make dmg          # universal release packaged as dist/Go2Shell-<version>.dmg
 make test         # run the unit tests
 ./start.sh        # build a debug bundle and run it in the foreground
 ./clean.sh        # remove build products

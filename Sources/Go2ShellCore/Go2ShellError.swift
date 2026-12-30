@@ -4,7 +4,12 @@ public enum Go2ShellError: Error, Equatable, Sendable {
     case notFileSystem
     case pathNotFound(String)
     case terminalNotFound(TerminalKind)
+    case keepterm(KeeptermFailure)
     case scriptFailed(code: Int, message: String)
+
+    public enum KeeptermFailure: Equatable, Sendable {
+        case unavailable, incompatible, sessionFailed, windowFailed, commandFailed
+    }
 
     /// Maps an AppleScript / Apple Event error number to a `Go2ShellError`.
     public static func fromAppleScript(code: Int, message: String, target: String) -> Go2ShellError {

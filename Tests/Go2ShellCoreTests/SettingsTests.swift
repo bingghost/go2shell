@@ -50,4 +50,15 @@ import Testing
         #expect(store.load().terminal == .appleTerminal)
         #expect(store.load().openMode == .newWindow)
     }
+
+    @Test func keeptermPreservesPreferredWindowMode() {
+        let (store, defaults, suite) = makeStore()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        store.save(Settings(terminal: .keepterm, openMode: .newWindow))
+        let saved = store.load()
+        #expect(defaults.string(forKey: "terminal") == "keepterm")
+        #expect(saved.terminal == .keepterm)
+        #expect(saved.terminal.resolvedOpenMode(saved.openMode) == .newTab)
+        #expect(TerminalKind.iTerm2.resolvedOpenMode(saved.openMode) == .newWindow)
+    }
 }

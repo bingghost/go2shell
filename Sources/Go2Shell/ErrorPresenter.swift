@@ -34,6 +34,16 @@ enum ErrorPresenter {
             // Factory already fell back to Terminal.app; nothing to show.
             Log.app.notice("terminal not found: \(kind.rawValue, privacy: .public)")
             return
+        case .keepterm(let failure):
+            alert.messageText = L("error.keepterm.title")
+            alert.informativeText = switch failure {
+            case .unavailable: L("error.keepterm.unavailable")
+            case .incompatible: L("error.keepterm.incompatible")
+            case .sessionFailed: L("error.keepterm.sessionFailed")
+            case .windowFailed: L("error.keepterm.windowFailed")
+            case .commandFailed: L("error.keepterm.commandFailed")
+            }
+            alert.addButton(withTitle: L("button.ok"))
         case .scriptFailed(let code, let message):
             alert.messageText = L("error.scriptFailed.title")
             alert.informativeText = "\(message) (\(code))"

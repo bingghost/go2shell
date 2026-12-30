@@ -62,8 +62,11 @@ struct SettingsView: View {
                     Text(L("settings.openMode.newTab")).tag(OpenMode.newTab)
                 }
                 .pickerStyle(.segmented)
-                .disabled(!model.terminal.supportsNewTab)
-                if model.terminal.newTabIsExperimental && model.openMode == .newTab {
+                .disabled(!model.terminal.supportsNewTab || !model.terminal.supportsNewWindow)
+                if !model.terminal.supportsNewWindow {
+                    Text(L("settings.openMode.tabOnly", model.terminal.displayName))
+                        .font(.caption).foregroundStyle(.secondary)
+                } else if model.terminal.newTabIsExperimental && model.openMode == .newTab {
                     Text(L("settings.openMode.experimental"))
                         .font(.caption).foregroundStyle(.secondary)
                 }

@@ -2,7 +2,9 @@ import Testing
 @testable import Go2ShellCore
 
 @Suite struct TerminalKindTests {
-    @Test func hasSevenTerminals() { #expect(TerminalKind.allCases.count == 7) }
+    @Test func supportedTerminals() {
+        #expect(TerminalKind.allCases == [.appleTerminal, .iTerm2, .keepterm, .ghostty, .wezterm, .kitty, .alacritty, .warp])
+    }
 
     @Test(arguments: TerminalKind.allCases)
     func metadataIsComplete(_ kind: TerminalKind) {
@@ -24,6 +26,27 @@ import Testing
     }
 
     @Test func unknownBundleIdentifier() { #expect(TerminalKind(bundleIdentifier: "com.example.nope") == nil) }
+
+    @Test func keepterm() {
+        let kind = TerminalKind.keepterm
+        #expect(kind.primaryBundleIdentifier == "app.keepterm.Keepterm")
+        #expect(TerminalKind(bundleIdentifier: "APP.KEEPTERM.KEEPTERM") == kind)
+        #expect(kind.displayName == "Keepterm")
+        #expect(kind.rawValue == "keepterm")
+        #expect(kind.supportsCommand)
+        #expect(kind.supportsNewTab)
+        #expect(!kind.supportsNewWindow)
+        #expect(!kind.newTabIsExperimental)
+        #expect(kind.workingDirectoryArguments("/tmp") == nil)
+    }
+
+    @Test(arguments: OpenMode.allCases)
+    func resolvedOpenMode(_ preference: OpenMode) {
+        #expect(TerminalKind.keepterm.resolvedOpenMode(preference) == .newTab)
+        #expect(TerminalKind.appleTerminal.resolvedOpenMode(preference) == preference)
+        #expect(TerminalKind.iTerm2.resolvedOpenMode(preference) == preference)
+        #expect(TerminalKind.ghostty.resolvedOpenMode(preference) == .newWindow)
+    }
 
     @Test func capabilities() {
         #expect(TerminalKind.iTerm2.supportsCommand && TerminalKind.iTerm2.supportsNewTab)

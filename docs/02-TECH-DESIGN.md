@@ -11,6 +11,7 @@
 | 构建 | **Swift Package Manager + Makefile 组装 .app** | 纯文本配置，不需要维护 `.pbxproj`；命令行和 AI 都好操作；`swift test` 可以直接跑测试 |
 | 进程间通信 | 固定的 AppleScript 源码，**通过 handler 传参调用**（`NSAppleEventDescriptor`） | 路径和命令不会被拼进脚本源码，从根本上避免 AppleScript 注入 |
 | 启动无脚本接口的终端 | `NSWorkspace.openApplication` / `open(_:withApplicationAt:configuration:)` | 不经过 shell，没有注入风险 |
+| Keepterm | 本机 Unix 域套接字，协议 1 | 服务负责会话和标签页，`NSWorkspace` 负责启动应用或恢复窗口 |
 | 日志 | `os.Logger`（subsystem `com.bingghost.Go2Shell`） | 用 `log stream --predicate 'subsystem == "com.bingghost.Go2Shell"'` 查看 |
 | 测试 | XCTest 或 Swift Testing，只测 `Go2ShellCore` | 纯逻辑，可以快速跑完 |
 | 最低系统 | macOS 14 | |
@@ -28,6 +29,8 @@ go2shell/                         # git 根目录
 │   │   ├── ShellQuote.swift
 │   │   ├── CommandTemplate.swift
 │   │   ├── TerminalKind.swift
+│   │   ├── KeeptermClient.swift              # 握手、会话、标签页和命令
+│   │   ├── KeeptermSocket.swift              # 本机套接字、JSON 分帧、超时
 │   │   ├── Settings.swift
 │   │   ├── LegacyMigration.swift
 │   │   ├── LaunchRouter.swift
@@ -40,6 +43,7 @@ go2shell/                         # git 根目录
 │       ├── Launchers/
 │       │   ├── TerminalLauncher.swift        # 协议 + 工厂
 │       │   ├── ITermLauncher.swift
+│       │   ├── KeeptermLauncher.swift
 │       │   ├── AppleTerminalLauncher.swift
 │       │   └── GenericLauncher.swift         # Ghostty / WezTerm / Kitty / Alacritty / Warp
 │       ├── ErrorPresenter.swift
@@ -92,11 +96,13 @@ public struct CommandTemplate {
 #### TerminalKind
 ```swift
 public enum TerminalKind: String, CaseIterable, Codable {
-    case appleTerminal, iTerm2, ghostty, wezterm, kitty, alacritty, warp
+    case appleTerminal, iTerm2, keepterm, ghostty, wezterm, kitty, alacritty, warp
     public var bundleIdentifiers: [String]   // 第一个是首选；兼容历史上用过的 bundle id
     public var displayName: String
     public var supportsCommand: Bool          // 能否执行命令模板
     public var supportsNewTab: Bool
+    public var supportsNewWindow: Bool
+    public func resolvedOpenMode(_ preference: OpenMode) -> OpenMode
 }
 ```
 
@@ -104,6 +110,7 @@ public enum TerminalKind: String, CaseIterable, Codable {
 | --- | --- | --- | --- | --- |
 | appleTerminal | `com.apple.Terminal` | ✅ | ⚠️ 模拟 ⌘T | AppleScript |
 | iTerm2 | `com.googlecode.iterm2` | ✅ | ✅ | AppleScript |
+| keepterm | `app.keepterm.Keepterm` | ✅ | 仅新标签 | 本地服务，已核对 0.1.6 安装包与接口 |
 | ghostty | `com.mitchellh.ghostty` | ❌ v1 | ❌ | 用 NSWorkspace 打开目录 |
 | wezterm | `com.github.wez.wezterm` | ❌ v1 | ❌ | NSWorkspace，参数 `start --cwd <dir>` |
 | kitty | `net.kovidgoyal.kitty` | ❌ v1 | ❌ | NSWorkspace，参数 `--directory <dir>` |
@@ -127,7 +134,7 @@ public protocol SettingsStore { func load() -> Settings; func save(_: Settings) 
 
 #### LegacyMigration
 - 输入是旧 Go2Shell 配置的字典，比如 `["Terminal Identifier": "com.googlecode.iterm2", "Terminal Command": "cd %PATH%; clear; pwd", "Use Window": 0]`，输出 `Settings?`。
-- 终端映射：`com.googlecode.iterm2` 和 `net.sourceforge.iTerm` 对应 `.iTerm2`，`com.apple.Terminal` 对应 `.appleTerminal`，其他值退回默认。
+- 终端映射使用 `TerminalKind(bundleIdentifier:)`，也支持 iTerm2 的旧标识和 Keepterm 的 `app.keepterm.Keepterm`。遇到未知标识时保留当前终端。
 - `Use Window` 的含义要在 G5 里实测确认：在旧 Go2Shell 里分别选 New Window 和 New Tab，看 defaults 里的值怎么变。**默认按 `0` 表示新窗口处理。**
 - 命令先经过 `CommandTemplate.normalize`。
 - App 层用 `UserDefaults(suiteName: "com.zipzapmac.Go2Shell")?.dictionaryRepresentation()` 读取。不开沙盒时可以读到；如果读不到，就退到 `defaults read` 解析 plist。
@@ -191,9 +198,9 @@ end selectedFolderPath
 
 ```swift
 protocol TerminalLauncher {
-    func open(directory: URL, command: String, mode: OpenMode) throws
+    func open(directory: URL, command: String, mode: OpenMode) async throws
 }
-enum LauncherFactory { static func make(for: TerminalKind) -> TerminalLauncher }
+enum LauncherFactory { static func make(for: TerminalKind) -> (TerminalLauncher, TerminalKind) }
 ```
 
 **ITermLauncher**（`tell application id "com.googlecode.iterm2"`）：
@@ -230,6 +237,17 @@ end openTab
 - 新窗口：如果已经在运行，用 `do script cmd` 开新窗口；如果没运行，冷启动时 Terminal 会自动开一个窗口，就用 `do script cmd in front window` 复用它，避免出现两个窗口。
 - 新标签（P1，实验性）：通过 `System Events` 发送 `keystroke "t" using command down`，按键前记下目标窗口的 id 和标签页数量，按键后轮询（最多约 1.5 秒），**只有标签页数量确实增加了**才 `do script cmd in window id <目标窗口>`；否则返回 `noTab`，由 Swift 侧退回新窗口。这样命令不会被送进用户正在用的标签页。System Events 里按 bundle id 找进程，不按进程名。以下情况都退回新窗口：没有辅助功能权限（提示一次）、System Events 的自动化授权被拒、新标签页没有出现。
 
+**KeeptermLauncher**
+
+Keepterm 0.1.6 只有一个窗口。服务在窗口关闭后仍可运行。Go2Shell 按 Keepterm 的 `doc/api.md` §3.2、§3.4、§3.5、§3.10、§3.12 调用本机接口，全部通信在主线程外完成。
+
+1. 连接 `~/Library/Application Support/Keepterm/run/keepterm.sock`，使用 `getpeereid` 确认对端用户。套接字还不存在或拒绝连接时，启动一次 Keepterm，最多等待服务 10 秒。显式指定 `KEEPTERM_HOME` 时只连接该目录的服务，避免触及日常环境。
+2. 发送 `hello`（协议 1），再用 `session.spawn` 的 `cwd` 传入原始路径。保留 Keepterm 的 shell 配置。用新会话 ID 调用 `layout.openTab`，选中包含一个窗格的新标签。服务明确拒绝创建标签时，尝试用 `session.kill` 回收该会话。已显示的会话和结果不确定的请求不做回收。
+3. `session.write` 只写这个新会话，使用独立请求编号。命令由 `CommandTemplate.render(path:)` 渲染。含控制字符或超过 1000 个 UTF-8 字节时，用新会话的 `GO2SHELL_COMMAND` 环境变量传递，避免终端把路径中的字符当成按键或截断长命令。只有 `outcome = written` 表示送达，未确认时提示用户检查标签页，不自动重发。
+4. 窗口在线时通过 `layout.reveal` 激活它。只有后台服务在运行，或服务缺少激活接口时，用 `NSWorkspace` 打开应用。Go2Shell 等启动流程结束后退出。
+
+每条消息是一行 UTF-8 JSON，按请求编号核对回复。单次连接上的收发共用 5 秒超时。服务报错可能包含路径，日志和弹窗只使用映射后的错误类型。
+
 **GenericLauncher**：
 - 用 `NSWorkspace.shared.urlForApplication(withBundleIdentifier:)` 找到 App。
 - 只需要打开目录的终端：调用 `NSWorkspace.shared.open([dirURL], withApplicationAt:, configuration:)`。
@@ -246,11 +264,12 @@ main.swift:
   先运行迁移（只跑一次）
   switch LaunchRouter.route(ctx)
     .openTerminal  → 用 NSApplication 运行，不出现 Dock 图标（LSUIElement），执行完调用 NSApp.terminate
-    .showSettings  → activationPolicy 设为 .regular，显示设置窗口，关掉最后一个窗口时退出
+    .showSettings  → activationPolicy 设为 .regular，显示设置窗口，关掉最后一个窗口且没有待完成的启动请求时退出
     .printFinderPath → 打印到 stdout，然后 exit
 ```
 - **为什么打开终端时也要启动 NSApplication**：弹错误提示需要 NSApp 实例；整个过程不进 Dock，执行完马上退出。
 - **设置窗口打开时又点了工具栏**：Finder 会给已经在运行的本 App 发送 reopen 事件，在 `applicationShouldHandleReopen` 里执行一次打开终端的动作。
+- **等待启动完成**。每次点击单独计数，关闭设置窗口后仍会等所有请求完成，避免中途断开 Keepterm 连接。
 - **超时**：Apple Event 调用默认最多等 2 分钟（系统权限弹窗在等用户操作时会一直卡住）。正常情况下不需要处理，但要记录耗时日志。
 
 ### 3.6 ErrorPresenter
@@ -260,6 +279,7 @@ main.swift:
 | automationDenied(target) | 「Go2Shell 没有控制 {target} 的权限」 | 「打开系统设置」，跳转到 `x-apple.systempreferences:com.apple.preference.security?Privacy_Automation`；「好」 |
 | notFileSystem | 「当前 Finder 窗口不是一个文件夹」 | 「好」 |
 | terminalNotFound | 「找不到 {name}，已改用 Terminal.app」 | 不弹窗，只记日志 |
+| keepterm | 区分服务无响应、版本不兼容、创建会话或标签失败、窗口未能显示、命令未确认送达 | 「好」 |
 | scriptFailed | 显示错误码和信息 | 「好」 |
 
 ### 3.7 设置窗口（SwiftUI）
@@ -267,7 +287,7 @@ main.swift:
 内容分三块：
 - **终端**：单选列表，只列出已安装的终端，带上 App 图标。
 - **命令**：一个 TextField，旁边有「恢复默认」按钮。下面是预览，显示 `render(path: "/Users/you/My Project")` 的结果。如果选中的终端不支持执行命令，就把这一块灰掉并说明原因。
-- **打开方式**：新窗口或新标签；终端不支持新标签时禁用这个选项。
+- **打开方式**：只有一种可用模式时，显示实际模式并禁用切换。Keepterm 固定为新标签页，保留用户在 Terminal.app 或 iTerm2 中选择的模式。
 
 另外还有：
 - **安装到工具栏**：图文说明加「在 Finder 中显示 Go2Shell」按钮；P1 增加「自动安装到工具栏」。
@@ -330,13 +350,18 @@ main.swift:
 ## 5. 错误类型
 
 ```swift
-public enum Go2ShellError: Error, Equatable {
+public enum Go2ShellError: Error, Equatable, Sendable {
     case automationDenied(target: String)
     case targetNotRunning(target: String)
     case notFileSystem
     case pathNotFound(String)
     case terminalNotFound(TerminalKind)
+    case keepterm(KeeptermFailure)
     case scriptFailed(code: Int, message: String)
+
+    public enum KeeptermFailure: Equatable, Sendable {
+        case unavailable, incompatible, sessionFailed, windowFailed, commandFailed
+    }
 }
 ```
 
@@ -371,6 +396,7 @@ public enum Go2ShellError: Error, Equatable {
 - **LegacyMigration**：iTerm2 的两种 id、Terminal、未知 id、缺字段、`Use Window` 为 0 和 1。
 - **LaunchRouter**：覆盖 §3.1 的 5 条规则以及它们之间的优先级。
 - **Settings**：编码往返；对 `UserDefaultsSettingsStore` 用临时 suite 测试。
+- **Keepterm**：检查会话和标签页的请求顺序、目标会话、控制字符、长命令、服务启动及失败处理。用临时套接字测试分帧、请求编号和超时。
 
 ### 9.2 集成和手工测试清单（`docs/TEST-CHECKLIST.md`，在 G8 里建立）
 
@@ -399,3 +425,4 @@ public enum Go2ShellError: Error, Equatable {
 | 9 | 在设置里选了 iTerm2，然后把 iTerm2 移走 | 退回 Terminal.app |
 | 10 | 网络盘或外接盘上的目录 | 正常打开 |
 | 11 | 性能 | 从点击到出现终端 ≤ 1s（终端已在运行） |
+| 12 | Keepterm 未运行、只在后台运行、窗口已打开 | 在目标目录新建并选中标签页，命令只发给新会话，原有标签页保留 |
